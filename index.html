@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Shadow.AI Ultra V3</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: { shadow: { bg: '#09090b', card: '#18181b', accent: '#7c3aed' } }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        #appLoader {
+            position: fixed; inset: 0; z-index: 9999; background: #000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .spinner {
+            width: 40px; height: 40px; border: 3px solid rgba(124, 58, 237, 0.1);
+            border-top: 3px solid #7c3aed; border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .prose pre { background: #1f2937 !important; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; }
+        .prose img { border-radius: 0.75rem; margin-top: 10px; border: 1px solid #333; }
+    </style>
+</head>
+<body class="bg-shadow-bg text-gray-200 h-[100dvh] overflow-hidden flex flex-col">
+
+    <div id="appLoader">
+        <div class="spinner"></div>
+        <h2 class="mt-4 text-xl font-bold text-white tracking-widest">SHADOW.AI</h2>
+        <p class="text-xs text-gray-500 mt-2">Connecting Neural Link...</p>
+    </div>
+
+    <div class="flex h-full relative">
+        <aside id="sidebar" class="absolute md:relative z-40 w-72 h-full bg-shadow-card border-r border-white/10 transform -translate-x-full md:translate-x-0 transition-transform duration-300 flex flex-col shadow-2xl">
+            <div class="p-5 border-b border-white/10 flex justify-between items-center bg-black/20">
+                <span class="font-bold text-white tracking-tighter">SHADOW PROTOCOL</span>
+                <button onclick="toggleSidebar()" class="md:hidden text-gray-400 p-2"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-4 space-y-6">
+                <button onclick="newChat()" class="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-all">
+                    <i class="fa-solid fa-plus-circle"></i> New Session
+                </button>
+
+                <div class="space-y-4 pt-2">
+                    <div>
+                        <label class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2 block">Custom Model ID</label>
+                        <input type="text" id="modelInput" placeholder="e.g. deepseek/deepseek-r1:free" 
+                            class="w-full bg-black border border-white/10 text-white text-xs rounded-lg p-3 outline-none focus:border-shadow-accent"
+                            onchange="updateModel(this.value)">
+                        <p class="text-[9px] text-gray-600 mt-1 italic">*Find models on OpenRouter.ai</p>
+                    </div>
+                    
+                    <button onclick="openSettings()" class="w-full py-3 bg-shadow-accent/10 text-shadow-accent border border-shadow-accent/30 rounded-xl text-xs font-bold hover:bg-shadow-accent hover:text-white transition-all">
+                        <i class="fa-solid fa-key mr-2"></i> UPDATE API KEY
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-white/10 text-center">
+                <p class="text-[10px] text-gray-600">Shadow OS v3.0.1</p>
+            </div>
+        </aside>
+
+        <div id="overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/80 z-30 hidden md:hidden"></div>
+
+        <main class="flex-1 flex flex-col relative bg-shadow-bg">
+            <header class="h-14 border-b border-white/10 flex items-center px-4 justify-between bg-black/40 backdrop-blur-md">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="md:hidden text-white p-2"><i class="fa-solid fa-bars"></i></button>
+                    <div id="statusDot" class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                    <span id="activeModelLabel" class="text-[10px] font-mono text-gray-400 uppercase">GEMINI-FLASH-FREE</span>
+                </div>
+                <div class="text-[10px] font-bold text-shadow-accent bg-shadow-accent/10 px-2 py-1 rounded border border-shadow-accent/20">V3-STABLE</div>
+            </header>
+
+            <div id="chatContainer" class="flex-1 overflow-y-auto p-4 md:p-8 space-y-6 scroll-smooth">
+                <div id="welcome" class="h-full flex flex-col items-center justify-center text-center">
+                    <div class="w-20 h-20 rounded-3xl bg-shadow-accent/10 border border-shadow-accent/20 flex items-center justify-center mb-6 shadow-lg shadow-shadow-accent/5">
+                        <i class="fa-solid fa-ghost text-4xl text-shadow-accent"></i>
+                    </div>
+                    <h1 class="text-3xl font-bold text-white tracking-tighter">Shadow Interface</h1>
+                    <p class="text-gray-500 text-sm mt-2 max-w-xs">Input your API key and command the machine.</p>
+                </div>
+            </div>
+
+            <div class="p-4 bg-gradient-to-t from-black via-black/90 to-transparent">
+                <div class="max-w-4xl mx-auto relative group">
+                    <textarea id="userInput" rows="1" placeholder="Protocol request or draw command..." 
+                        class="w-full bg-[#111113] text-white border border-white/10 rounded-2xl pl-5 pr-14 py-4 focus:outline-none focus:border-shadow-accent focus:ring-2 focus:ring-shadow-accent/20 resize-none transition-all shadow-2xl"></textarea>
+                    <button onclick="handleSend()" id="sendBtn" class="absolute right-3 bottom-3 w-10 h-10 bg-shadow-accent text-white rounded-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all disabled:opacity-50">
+                        <i class="fa-solid fa-bolt"></i>
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="settingsModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-black/90 backdrop-blur-lg p-4">
+        <div class="bg-shadow-card w-full max-w-sm rounded-3xl border border-white/10 shadow-2xl">
+            <div class="p-6 border-b border-white/10 flex justify-between items-center bg-white/5">
+                <h3 class="font-bold text-white flex items-center gap-2 text-sm uppercase tracking-widest"><i class="fa-solid fa-lock text-shadow-accent"></i> Auth Portal</h3>
+                <button onclick="closeSettings()" class="text-gray-500 hover:text-white p-1"><i class="fa-solid fa-times"></i></button>
+            </div>
+            <div class="p-6 space-y-5">
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-2 tracking-widest">OpenRouter API Key</label>
+                    <input type="password" id="apiKey" placeholder="sk-or-v1-..." class="w-full bg-black border border-white/10 rounded-xl p-4 text-white text-xs outline-none focus:border-shadow-accent transition-all">
+                    <p class="text-[9px] text-gray-600 mt-2">Your key is never sent to our servers, only to OpenRouter.</p>
+                </div>
+                <button onclick="saveSettings()" class="w-full py-4 bg-shadow-accent text-white rounded-2xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-shadow-accent/20 transition-all active:scale-95">
+                    INITIALIZE LINK
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ১. লোডার ফিক্স
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const loader = document.getElementById('appLoader');
+                if(loader) {
+                    loader.style.opacity = '0';
+                    setTimeout(() => loader.remove(), 500);
+                }
+            }, 1000);
+        });
+
+        // স্টেট ম্যানেজমেন্ট
+        let state = {
+            key: localStorage.getItem('sh_key_v3') || '',
+            model: localStorage.getItem('sh_model_v3') || "google/gemini-2.0-flash-exp:free"
+        };
+
+        // ইনিশিয়াল ভ্যালু সেটআপ
+        document.getElementById('modelInput').value = state.model;
+        document.getElementById('activeModelLabel').innerText = state.model.split('/')[1] || state.model;
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('overlay');
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        function openSettings() { document.getElementById('settingsModal').classList.remove('hidden'); }
+        function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
+        
+        function saveSettings() {
+            state.key = document.getElementById('apiKey').value.trim();
+            localStorage.setItem('sh_key_v3', state.key);
+            closeSettings();
+            if(state.key) alert("Neural Link Established!");
+        }
+
+        function updateModel(val) {
+            if(!val) return;
+            state.model = val.trim();
+            localStorage.setItem('sh_model_v3', state.model);
+            document.getElementById('activeModelLabel').innerText = state.model.split('/')[1] || state.model;
+        }
+
+        function newChat() {
+            document.getElementById('chatContainer').innerHTML = '';
+            const welcome = document.getElementById('welcome').cloneNode(true);
+            welcome.style.display = 'flex';
+            document.getElementById('chatContainer').appendChild(welcome);
+            if(window.innerWidth < 768) toggleSidebar();
+        }
+
+        function addMessage(role, content) {
+            const welcome = document.getElementById('welcome');
+            if(welcome) welcome.style.display = 'none';
+            
+            const container = document.getElementById('chatContainer');
+            const div = document.createElement('div');
+            div.className = `flex ${role === 'user' ? 'justify-end' : 'justify-start'} mb-6`;
+            
+            if (role === 'user') {
+                div.innerHTML = `<div class="bg-[#27272a] text-white px-5 py-3 rounded-2xl rounded-tr-none max-w-[85%] text-sm border border-white/5 shadow-xl">${content}</div>`;
+            } else {
+                div.innerHTML = `
+                    <div class="flex gap-4 max-w-full">
+                        <div class="w-9 h-9 rounded-xl bg-shadow-accent flex-shrink-0 flex items-center justify-center text-white border border-white/10 shadow-lg shadow-shadow-accent/20"><i class="fa-solid fa-ghost text-xs"></i></div>
+                        <div class="prose prose-invert text-sm text-gray-300 flex-1 overflow-hidden message-text bg-white/5 p-4 rounded-2xl border border-white/5 shadow-inner">${content}</div>
+                    </div>`;
+            }
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return div.querySelector('.message-text');
+        }
+
+        async function handleSend() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            if (!text || document.getElementById('sendBtn').disabled) return;
+
+            input.value = '';
+            input.style.height = 'auto';
+            addMessage('user', text);
+
+            // ইমেজ জেনারেশন চেক (ইমেজের জন্য এপিআই কি লাগে না)
+            const imgTriggers = ['image', 'draw', 'picture', 'photo', 'ছবি', 'আঁকো'];
+            if (imgTriggers.some(word => text.toLowerCase().includes(word))) {
+                const aiDiv = addMessage('assistant', '<i class="fa-solid fa-wand-magic-sparkles fa-spin text-shadow-accent"></i> Projecting hologram...');
+                const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(text)}?width=1024&height=1024&nologo=true&seed=${Math.random()}`;
+                
+                const img = new Image();
+                img.src = imgUrl;
+                img.className = "w-full shadow-2xl mt-2 opacity-0 transition-opacity duration-1000";
+                img.onload = () => {
+                    aiDiv.innerHTML = `<p class="text-[10px] text-gray-500 mb-2 italic uppercase">Visual output for: ${text}</p>`;
+                    aiDiv.appendChild(img);
+                    img.classList.remove('opacity-0');
+                };
+                return;
+            }
+
+            // টেক্সট জেনারেশন
+            if (!state.key) {
+                addMessage('assistant', '🔴 **ACCESS DENIED:** Neural link key missing. Click **UPDATE API KEY** in sidebar.');
+                openSettings();
+                return;
+            }
+
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = true;
+            const aiDiv = addMessage('assistant', '<span class="animate-pulse">Accessing mainframe...</span>');
+            
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout
+
+                const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: 'POST',
+                    headers: { 
+                        'Authorization': `Bearer ${state.key}`,
+                        'Content-Type': 'application/json',
+                        'HTTP-Referer': window.location.href,
+                        'X-Title': 'Shadow OS V3'
+                    },
+                    signal: controller.signal,
+                    body: JSON.stringify({
+                        model: state.model,
+                        messages: [{ role: "user", content: text }]
+                    })
+                });
+
+                clearTimeout(timeoutId);
+                const data = await res.json();
+                
+                if(data.error) {
+                    aiDiv.innerHTML = `<span class="text-red-500 font-bold italic">ERROR: ${data.error.message}</span>`;
+                } else {
+                    const output = data.choices[0].message.content;
+                    aiDiv.innerHTML = marked.parse(output);
+                    aiDiv.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+                }
+            } catch (e) {
+                aiDiv.innerHTML = `<span class="text-red-500 font-bold italic">!! ERROR: CONNECTION FAILED !!</span><br><small class="text-gray-600">${e.message}</small>`;
+            } finally {
+                sendBtn.disabled = false;
+                document.getElementById('chatContainer').scrollTop = document.getElementById('chatContainer').scrollHeight;
+            }
+        }
+
+        // Auto-resize textarea
+        document.getElementById('userInput').addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+    </script>
+</body>
+          </html>
